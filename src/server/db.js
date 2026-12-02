@@ -20,12 +20,15 @@ export function openDatabase(databasePath = process.env.DATABASE_PATH || path.jo
 export function runMigrations(db) {
   const directory=path.join(root,'migrations');
   const files=fs.readdirSync(directory).filter((name)=>/^\d+.*\.sql$/.test(name)).sort();
+  // Ensure schema_migrations table exists before anything else
+  db.exec(`CREATE TABLE IF NOT EXISTS schema_migrations(version INTEGER PRIMARY KEY,applied_at TEXT NOT NULL)`);
+  const applied=new Set(db.prepare('SELECT version FROM schema_migrations').all().map(r=>r.version));
   for(const file of files){
     const version=Number(file.match(/^(\d+)/)?.[1]);
-    const hasHistory=Boolean(db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='schema_migrations'").get());
-    if(hasHistory&&db.prepare('SELECT 1 FROM schema_migrations WHERE version=?').get(version))continue;
+    if(applied.has(version))continue;
     const sql=fs.readFileSync(path.join(directory,file),'utf8');
-    db.transaction(()=>{db.exec(sql);db.prepare('INSERT INTO schema_migrations(version,applied_at) VALUES(?,?)').run(version,new Date().toISOString());})();
+    db.transaction(()=>{db.exec(sql);db.prepare('INSERT OR IGNORE INTO schema_migrations(version,applied_at) VALUES(?,?)').run(version,new Date().toISOString());})();
+    applied.add(version);
   }
 }
 
