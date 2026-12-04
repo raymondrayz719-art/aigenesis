@@ -137,74 +137,122 @@ function DataState({ loading, error, children, emptyTitle, emptyBody, empty }) {
 
 /* ── AUTH PAGES ─────────────────────────────────────────────────────────── */
 
-function LoginPage({ admin = false }) {
+function AuthPage({ admin = false, defaultTab = 'signin' }) {
   const auth = useAuth(); const navigate = useNavigate(); const location = useLocation();
-  const [email, setEmail] = useState(''); const [password, setPassword] = useState('');
-  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
+  const [tab, setTab] = useState(defaultTab);
+  // sign-in state
+  const [siEmail, setSiEmail] = useState(''); const [siPass, setSiPass] = useState(''); const [siShowPass, setSiShowPass] = useState(false);
+  const [siError, setSiError] = useState(''); const [siBusy, setSiBusy] = useState(false);
+  // register state
+  const [ruName, setRuName] = useState(''); const [ruEmail, setRuEmail] = useState('');
+  const [ruPass, setRuPass] = useState(''); const [ruConfirm, setRuConfirm] = useState('');
+  const [ruShowPass, setRuShowPass] = useState(false); const [ruShowConfirm, setRuShowConfirm] = useState(false);
+  const [ruError, setRuError] = useState(''); const [ruBusy, setRuBusy] = useState(false);
+
   if (auth.user) return <Navigate to={location.state?.from || (auth.user.role === 'admin' ? '/admin' : '/dashboard')} replace />;
-  const submit = async (e) => {
-    e.preventDefault(); setBusy(true); setError('');
+
+  const signIn = async (e) => {
+    e.preventDefault(); setSiBusy(true); setSiError('');
     try {
-      await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email, password }) });
+      await api('/api/auth/login', { method: 'POST', body: JSON.stringify({ email: siEmail, password: siPass }) });
       const session = await api('/api/auth/session');
       auth.setSession({ ready: true, ...session });
       navigate(location.state?.from || (session.user?.role === 'admin' ? '/admin' : '/dashboard'), { replace: true });
-    } catch (err) { setError(err.message); setBusy(false); }
+    } catch (err) { setSiError(err.message); setSiBusy(false); }
   };
-  return <div className="login-screen">
-    <div className="login-card">
-      <div className="brand-lockup"><img src="/ag-mark.svg" alt=""/><div><b>AI GENESIS</b><span>PRO · ACCOUNT SYSTEM</span></div></div>
-      <div className="eyebrow">{admin ? 'ADMINISTRATOR ACCESS' : 'SECURE ACCOUNT ACCESS'}</div>
-      <h1>{admin ? 'Administrator sign in.' : 'Sign in to your workspace.'}</h1>
-      <form className="form-stack" onSubmit={submit}>
-        <label>Email address<input type="email" value={email} onChange={(e)=>setEmail(e.target.value)} autoComplete="email" required placeholder="you@example.com"/></label>
-        <label>Password<input type="password" value={password} onChange={(e)=>setPassword(e.target.value)} autoComplete="current-password" required placeholder="••••••••"/></label>
-        {error && <div className="inline-alert" role="alert">{error}</div>}
-        <button className="primary-button full-width" type="submit" disabled={busy}>{busy ? 'Signing in…' : 'Sign in'}</button>
-      </form>
-      <div className="login-mode"><span className="status-dot"></span><div><b>AI GENESIS PRO</b><small>Algorithmic trading platform</small></div></div>
-      <p className="login-foot">Don't have an account? <NavLink to="/register" className="text-link">Create one</NavLink></p>
-    </div>
-    <div className="login-side-note">LEDGER-FIRST ACCOUNTING <span>·</span> AUDITABLE ACTIONS</div>
-  </div>;
-}
 
-function RegisterPage() {
-  const auth = useAuth(); const navigate = useNavigate();
-  const [name, setName] = useState(''); const [email, setEmail] = useState('');
-  const [password, setPassword] = useState(''); const [confirm, setConfirm] = useState('');
-  const [error, setError] = useState(''); const [busy, setBusy] = useState(false);
-  if (auth.user) return <Navigate to="/dashboard" replace />;
-  const submit = async (e) => {
-    e.preventDefault(); setError('');
-    if (password !== confirm) { setError('Passwords do not match.'); return; }
-    if (password.length < 8) { setError('Password must be at least 8 characters.'); return; }
-    setBusy(true);
+  const register = async (e) => {
+    e.preventDefault(); setRuError('');
+    if (ruPass !== ruConfirm) { setRuError('Passwords do not match.'); return; }
+    if (ruPass.length < 8) { setRuError('Password must be at least 8 characters.'); return; }
+    setRuBusy(true);
     try {
-      await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ name, email, password }) });
+      await api('/api/auth/register', { method: 'POST', body: JSON.stringify({ name: ruName, email: ruEmail, password: ruPass }) });
       const session = await api('/api/auth/session');
       auth.setSession({ ready: true, ...session });
       navigate(session.user?.role === 'admin' ? '/admin' : '/dashboard', { replace: true });
-    } catch (err) { setError(err.message); setBusy(false); }
+    } catch (err) { setRuError(err.message); setRuBusy(false); }
   };
-  return <div className="login-screen">
-    <div className="login-card">
-      <div className="brand-lockup"><img src="/ag-mark.svg" alt=""/><div><b>AI GENESIS</b><span>PRO · ACCOUNT SYSTEM</span></div></div>
-      <div className="eyebrow">NEW ACCOUNT</div>
-      <h1>Create your workspace.</h1>
-      <form className="form-stack" onSubmit={submit}>
-        <label>Display name<input value={name} onChange={(e)=>setName(e.target.value)} required placeholder="Your name"/></label>
-        <label>Email address<input type="email" value={email} onChange={(e)=>setEmail(e.target.value)} autoComplete="email" required placeholder="you@example.com"/></label>
-        <label>Password<input type="password" value={password} onChange={(e)=>setPassword(e.target.value)} autoComplete="new-password" required placeholder="At least 8 characters"/></label>
-        <label>Confirm password<input type="password" value={confirm} onChange={(e)=>setConfirm(e.target.value)} autoComplete="new-password" required placeholder="Repeat password"/></label>
-        {error && <div className="inline-alert" role="alert">{error}</div>}
-        <button className="primary-button full-width" type="submit" disabled={busy}>{busy ? 'Creating account…' : 'Create account'}</button>
-      </form>
-      <p className="login-foot">Already have an account? <NavLink to="/login" className="text-link">Sign in</NavLink></p>
+
+  return <div className="auth-screen">
+    <div className="auth-card">
+      <div className="auth-logo"><img src="/ag-mark.svg" alt="AI Genesis Pro"/></div>
+      {!admin && <div className="auth-tabs">
+        <button className={tab==='signin'?'auth-tab active':'auth-tab'} onClick={()=>setTab('signin')}>Sign In</button>
+        <button className={tab==='signup'?'auth-tab active':'auth-tab'} onClick={()=>setTab('signup')}>Sign Up</button>
+      </div>}
+      {admin && <div className="auth-admin-label">Administrator Access</div>}
+
+      {(tab==='signin'||admin) && <form className="auth-form" onSubmit={signIn}>
+        <div className="auth-field">
+          <label>Email</label>
+          <div className="auth-input-wrap">
+            <span className="auth-input-icon">✉</span>
+            <input type="email" value={siEmail} onChange={e=>setSiEmail(e.target.value)} autoComplete="email" required placeholder="you@example.com"/>
+          </div>
+        </div>
+        <div className="auth-field">
+          <label>Password</label>
+          <div className="auth-input-wrap">
+            <span className="auth-input-icon">🔒</span>
+            <input type={siShowPass?'text':'password'} value={siPass} onChange={e=>setSiPass(e.target.value)} autoComplete="current-password" required placeholder="••••••••"/>
+            <button type="button" className="auth-eye" onClick={()=>setSiShowPass(v=>!v)} tabIndex={-1}>{siShowPass?'🙈':'👁'}</button>
+          </div>
+        </div>
+        <div className="auth-forgot"><a href="#" onClick={e=>{e.preventDefault();setSiError('Password reset is handled by an administrator.');}}>Forgot password?</a></div>
+        {siError && <div className="auth-error" role="alert">{siError}</div>}
+        <button className="auth-submit" type="submit" disabled={siBusy}>{siBusy?'Signing in…':'Sign In'}</button>
+        {!admin && <><div className="auth-divider"><span>or continue with</span></div>
+        <button type="button" className="auth-social" onClick={()=>setSiError('Google sign-in requires OAuth configuration by an administrator.')}>
+          <svg width="18" height="18" viewBox="0 0 48 48"><path fill="#EA4335" d="M24 9.5c3.5 0 6.6 1.2 9.1 3.2l6.8-6.8C35.8 2.4 30.2 0 24 0 14.7 0 6.7 5.5 2.7 13.5l7.9 6.1C12.5 13.3 17.8 9.5 24 9.5z"/><path fill="#4285F4" d="M46.5 24.5c0-1.6-.1-3.1-.4-4.5H24v8.5h12.7c-.6 3-2.3 5.5-4.8 7.2l7.5 5.8c4.4-4.1 7.1-10.1 7.1-17z"/><path fill="#FBBC05" d="M10.6 28.4A14.5 14.5 0 0 1 9.5 24c0-1.5.3-3 .7-4.4l-7.9-6.1A23.9 23.9 0 0 0 0 24c0 3.9.9 7.5 2.5 10.8l8.1-6.4z"/><path fill="#34A853" d="M24 48c6.2 0 11.4-2 15.2-5.5l-7.5-5.8c-2 1.4-4.6 2.3-7.7 2.3-6.2 0-11.5-4.2-13.4-9.9l-8.1 6.4C6.6 42.4 14.7 48 24 48z"/></svg>
+          Continue with Google
+        </button>
+        <button type="button" className="auth-social" onClick={()=>setSiError('Apple sign-in requires OAuth configuration by an administrator.')}>
+          <svg width="18" height="18" viewBox="0 0 814 1000"><path fill="currentColor" d="M788.1 340.9c-5.8 4.5-108.2 62.2-108.2 190.5 0 148.4 130.3 200.9 134.2 202.2-.6 3.2-20.7 71.9-68.7 141.9-42.8 61.6-87.5 123.1-155.5 123.1s-85.5-39.5-164-39.5c-76 0-103.7 40.8-165.9 40.8s-105.4-57.4-155.3-127.4C46 790.8 0 663 0 541.8c0-207.5 135.4-317.6 268.3-317.6 70.9 0 130 46.4 173.9 46.4 42 0 112.6-50.1 194-50.1 31.3 0 113.8 2.6 174.5 70.5zm-170.9-141.5c31.3-37.9 53.1-90.8 53.1-143.7 0-7.3-.6-14.6-1.9-21.9-50.6 1.9-110.8 33.7-147.1 75.8-28 31.6-55.6 83.8-55.6 137.4 0 8.3 1.3 16.6 1.9 19.2 3.2.6 8.3 1.3 13.6 1.3 45.4 0 102.5-30.4 136-68.1z"/></svg>
+          Continue with Apple
+        </button></>}
+      </form>}
+
+      {tab==='signup' && !admin && <form className="auth-form" onSubmit={register}>
+        <div className="auth-field">
+          <label>Full name</label>
+          <div className="auth-input-wrap">
+            <span className="auth-input-icon">👤</span>
+            <input value={ruName} onChange={e=>setRuName(e.target.value)} required placeholder="Your name"/>
+          </div>
+        </div>
+        <div className="auth-field">
+          <label>Email</label>
+          <div className="auth-input-wrap">
+            <span className="auth-input-icon">✉</span>
+            <input type="email" value={ruEmail} onChange={e=>setRuEmail(e.target.value)} autoComplete="email" required placeholder="you@example.com"/>
+          </div>
+        </div>
+        <div className="auth-field">
+          <label>Password</label>
+          <div className="auth-input-wrap">
+            <span className="auth-input-icon">🔒</span>
+            <input type={ruShowPass?'text':'password'} value={ruPass} onChange={e=>setRuPass(e.target.value)} autoComplete="new-password" required placeholder="At least 8 characters"/>
+            <button type="button" className="auth-eye" onClick={()=>setRuShowPass(v=>!v)} tabIndex={-1}>{ruShowPass?'🙈':'👁'}</button>
+          </div>
+        </div>
+        <div className="auth-field">
+          <label>Confirm password</label>
+          <div className="auth-input-wrap">
+            <span className="auth-input-icon">🔒</span>
+            <input type={ruShowConfirm?'text':'password'} value={ruConfirm} onChange={e=>setRuConfirm(e.target.value)} autoComplete="new-password" required placeholder="Repeat password"/>
+            <button type="button" className="auth-eye" onClick={()=>setRuShowConfirm(v=>!v)} tabIndex={-1}>{ruShowConfirm?'🙈':'👁'}</button>
+          </div>
+        </div>
+        {ruError && <div className="auth-error" role="alert">{ruError}</div>}
+        <button className="auth-submit" type="submit" disabled={ruBusy}>{ruBusy?'Creating account…':'Create Account'}</button>
+      </form>}
     </div>
-    <div className="login-side-note">FIRST REGISTERED USER BECOMES ADMINISTRATOR</div>
   </div>;
 }
+
+function LoginPage({ admin = false }) { return <AuthPage admin={admin} defaultTab="signin"/>; }
+function RegisterPage() { return <AuthPage defaultTab="signup"/>; }
 
 /* ── USER PAGES ─────────────────────────────────────────────────────────── */
 
