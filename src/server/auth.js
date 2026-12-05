@@ -263,3 +263,46 @@ export function createAuth(db) {
     oauthConfigured: () => false,
   };
 }
+
+/**
+ * Called once at startup. Seeds admin accounts from env vars.
+ * Supports up to 5 admins via ADMIN_EMAIL, ADMIN2_EMAIL … ADMIN5_EMAIL.
+ * Each needs a matching ADMIN_PASSWORD / ADMIN2_PASSWORD … etc.
+ * Safe to call on every boot — creates if missing, refreshes password if changed.
+ */
+export function seedAdminAccount(db) {
+  const makeHash = (s) => {
+    const buf = crypto.randomBytes(16).toString('hex');
+    const hash = crypto.scryptSync(s, buf, 64).toString('hex');
+    return `${buf}:${hash}`;
+  };
+
+  const slots = [
+    { emailKey: 'ADMIN_EMAIL',  passKey: 'ADMIN_PASSWORD',  nameKey: 'ADMIN_NAME'  },
+    { emailKey: 'ADMIN2_EMAIL', passKey: 'ADMIN2_PASSWORD', nameKey: 'ADMIN2_NAME' },
+    { emailKey: 'ADMIN3_EMAIL', passKey: 'ADMIN3_PASSWORD', nameKey: 'ADMIN3_NAME' },
+    { emailKey: 'ADMIN4_EMAIL', passKey: 'ADMIN4_PASSWORD', nameKey: 'ADMIN4_NAME' },
+    { emailKey: 'ADMIN5_EMAIL', passKey: 'ADMIN5_PASSWORD', nameKey: 'ADMIN5_NAME' },
+  ];
+
+  for (const { emailKey, passKey, nameKey } of slots) {
+    const email    = (process.env[emailKey] || '').trim().toLowerCase();
+    const password = (process.env[passKey]  || '').trim();
+    const name     = (process.env[nameKey]  || 'Administrator').trim();
+    if (!email || !password) continue;
+    if (password.length < 8) { console.warn(`[seed] ${passKey} must be at least 8 characters — skipping.`); continue; }
+
+    const now = nowIso();
+    const existing = db.prepare('SELECT id FROM users WHERE email=?').get(email);
+    if (!existing) {
+      const id = uuid();
+      db.prepare('INSERT INTO users(id,open_id,email,display_name,role,password_hash,email_verified,created_at,updated_at) VALUES(?,?,?,?,?,?,1,?,?)')
+        .run(id, id, email, name, 'admin', makeHash(password), now, now);
+      console.info(`[seed] Admin created: ${email}`);
+    } else {
+      db.prepare('UPDATE users SET password_hash=?,display_name=?,role=?,updated_at=? WHERE email=?')
+        .run(makeHash(password), name, 'admin', now, email);
+      console.info(`[seed] Admin refreshed: ${email}`);
+    }
+  }
+}
